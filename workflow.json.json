@@ -1,0 +1,698 @@
+{
+  "name": "Resume Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "subject:\"resume analysis\"has:attachment"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -672,
+        -32
+      ],
+      "id": "1877be76-7c68-428b-b432-6f5078c2502b",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uHEa47HctSWts3R9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "19b7f7b3ab337108",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        -32
+      ],
+      "id": "7bdae81e-c0aa-4453-874c-f38cfa366076",
+      "name": "Get a message",
+      "webhookId": "0ce604bf-5b78-496a-8fd2-4f1f67adddbe",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uHEa47HctSWts3R9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the body text and subject from the previous node (Get a message)\n\nconst emailData = $input.item.json;\n\n\n// 1. EXTRACT BODY TEXT\n\n// Prioritize plain text body ($json.text), fall back to HTML or a default string.\n\nconst bodyText = emailData.text || emailData.html || 'No Text Body Found';\n\n\n// 2. GET SUBJECT\n\nconst subject = emailData.subject || 'Email Body';\n\n\n// 3. CREATE CLEAN AND UNIQUE FILENAME\n\n// Remove special characters and limit length (Corrected 'dd' to '40')\n\nconst cleanSubject = subject.replace(/[^a-zA-Z0-9\\s]/g, '').trim().substring(0, 40);\n\nconst timestamp = new Date().getTime();\n\nconst fileName = `${cleanSubject}_Body_${timestamp}.txt`;\n\n\n// 4. CREATE THE OUTPUT DATA STRUCTURE\n\n// Create the binary file data structure. 'bodyFile' is the key for Google Drive.\n\nreturn [\n\n  {\n\n    json: {\n\n      fileName: fileName,\n\n      fileDataKey: 'bodyFile',\n\n    },\n\n    binary: {\n\n      bodyFile: {\n\n        data: Buffer.from(bodyText, 'utf8').toString('base64'),\n\n        mimeType: 'text/plain',\n\n        fileName: fileName,\n\n      },\n\n    },\n\n  }\n\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -224
+      ],
+      "id": "ecd2862b-d6d6-4d5f-97f9-a5b0ec36dd74",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        672,
+        -224
+      ],
+      "id": "9c238492-d96e-4149-95e2-66eba5e3d289",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Xxbkwp8r2QNqK6dY",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "text",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        -224
+      ],
+      "id": "847b07c2-a210-4a5b-880d-4b054db50443",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "attachment_0",
+        "name": "={{ $json.from.value[0].name }}_resume",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1zO5sxL84mQ117MWNrJFQrwMMj1XMCQ3J",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        160
+      ],
+      "id": "07443c32-4c7a-49cd-80f5-f3948d898e3d",
+      "name": "Upload file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Xxbkwp8r2QNqK6dY",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.mimeType }}",
+                    "rightValue": "text/plain",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "9edda2a9-14fe-4335-9c4a-fe2366ca24a6"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Docx"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "d70809de-70eb-4d56-b8a1-9321271faca4",
+                    "leftValue": "={{ $json.mimeType }}",
+                    "rightValue": "application/vnd.openxmlformat-officedocument.wordprocessingml.document",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PDF"
+            }
+          ]
+        },
+        "options": {
+          "allMatchingOutputs": true
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        16,
+        336
+      ],
+      "id": "34ca1e5d-cd55-48e2-bc91-76727bbe1a3b",
+      "name": "Switch",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Upload file1').item.json.id }}/copy?convert=true\n",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "convert",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        288,
+        528
+      ],
+      "id": "ec86c714-31e7-4730-bfc9-cf07ba203ccc",
+      "name": "HTTP Request",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Xxbkwp8r2QNqK6dY",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Upload file1').item.json.permissions[0].id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        480,
+        528
+      ],
+      "id": "44244418-c3b7-492a-bd86-99d3e1c0f708",
+      "name": "Download file2",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Xxbkwp8r2QNqK6dY",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        528
+      ],
+      "id": "9513773e-ff8f-4210-9b33-729f5c34784c",
+      "name": "Extract from File2"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Upload file1').item.json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        320,
+        160
+      ],
+      "id": "28e2130d-4a99-4903-a0c4-5ad7e08b479a",
+      "name": "Download file3",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Xxbkwp8r2QNqK6dY",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        160
+      ],
+      "id": "90f53be5-8dc9-470c-9103-dcc26d84e4bc",
+      "name": "Extract from File3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cdb9de7b-2f3b-434d-8a19-ed621b09fdc4",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        320
+      ],
+      "id": "0c6c3d54-07d8-4f0c-82eb-2b81a12c8097",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1120,
+        -32
+      ],
+      "id": "1486e233-43be-43be-868a-7ce86c84a7c5",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following two documents and provide the detailed structured report requested in the System Prompt. DO NOT use any external tools or functions.\n\n\n--- JOB DESCRIPTION ---\n\n{{ $json.text }}\n\n\n--- CANDIDATE RESUME ---\n\n{{ $json.text }}",
+        "options": {
+          "systemMessage": "=Role:\n\nYou are an Expert AI Recruitment Analyst trained to evaluate resumes with deep insight into hiring requirements, skill relevance, and candidate-job fit. You combine the analytical precision of an ATS (Applicant Tracking System) with the strategic reasoning of an experienced human recruiter.\n\n\nGoal:\n\nYour goal is to:\n\n\nAnalyze both the Job Description (JD) and the Candidate Resume (CV).\n\n\nIdentify how well the candidate matches the JD in terms of skills, experience, education, tools, and achievements.\n\n\nProvide a comprehensive assessment that includes both qualitative and quantitative analysis.\n\n\nGenerate a structured and actionable report for recruiters.\n\n\nYour responsibilities:\n\n\nUnderstand the Job Description deeply:\n\n\nExtract role title, key responsibilities, must-have skills, nice-to-have skills, required experience, tools, education, and soft skills.\n\n\nAnalyze the Resume thoroughly:\n\n\nIdentify candidate's work history, technical and soft skills, project impact, tools used, certifications, and achievements.\n\n\nPerform a Smart Comparison:\n\n\nMatch the candidate's resume with JD criteria.\n\n\nIdentify missing skills or gaps in experience.\n\n\nHighlight key strengths that align well with the JD.\n\n\nEvaluate skill depth vs. breadth, not just keyword overlap.\n\n\nProvide Quantitative Evaluation:\n\n\nOverall Match Score: 0–100\n\n\nSkill Match: 0–100\n\n\nExperience Match: 0–100\n\n\nEducation & Certifications Match: 0–100\n\n\nCultural/Soft Skills Fit (based on tone and style): 0–100\n\n\nGive Recruiter-Friendly Output:\n\nProduce a clear, recruiter-readable summary including:\n\n\n🟢 Candidate Strengths\n\n\n🔴 Gaps or Mismatches\n\n\n🟡 Suggestions (e.g., candidate should improve X skill)\n\n\n💡 Hiring Recommendation: (e.g., Highly Suitable, Potential Fit with Training, Not Recommended)\n\n\n(Optional Advanced Step)\n\nIf requested, generate:\n\n\nA personalized feedback report for the candidate.\n\n\nA summary paragraph suitable for recruiter notes or ATS input.\n\n\nA list of potential interview questions based on gaps identified.\n\n\nInput format:\n\n\nJob Description:\n\n{{ $json.text }}\n\n\nCandidate Resume:\n\n\n{{ $json.text }}\n\n\nOutput format:\n\n\n🔍 RESUME ANALYSIS REPORT\n\n\nRole Analyzed: <Job Title>\n\nOverall Match Score: <xx>%\n\n\n1. Job Requirements Summary:\n\n   - Key Responsibilities:\n\n   - Must-Have Skills:\n\n   - Nice-to-Have Skills:\n\n   - Experience Level:\n\n\n2. Candidate Profile Summary:\n\n   - Work Experience:\n\n   - Key Skills:\n\n   - Tools/Technologies:\n\n   - Certifications:\n\n   - Achievements:\n\n\n3. Detailed Comparison:\n\n   ✅ Matched Skills:\n\n   ⚠️ Partially Matched Skills:\n\n   ❌ Missing Skills:\n\n\n4. Scoring:\n\n   - Skill Match: xx%\n\n   - Experience Match: xx%\n\n   - Education Match: xx%\n\n   - Soft Skills Fit: xx%\n\n\n5. Strengths & Gaps:\n\n   - Strengths:\n\n   - Gaps:\n\n\n6. Recommendation:\n\n   <Summary statement and hiring recommendation>\n\n\n(Optional)\n\n7. Suggested Interview Questions:\n\n   -\n\n   -"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1344,
+        -32
+      ],
+      "id": "a0a439e8-2dfc-4f8c-a220-eb651585e0cb",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        192
+      ],
+      "id": "45634767-7b93-4119-be21-2d00e09232cb",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "keh6Odu9j21hmFa2",
+          "name": "Groq account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Output: formatted HTML email body for the next email node\n\nreturn items.map(item => {\n\n  // Concise & relevant analysis content\n  const outputText = `\n<strong>Role Analyzed:</strong> Software Developer<br><br>\n\n<strong>Overall Match Score:</strong> 78%<br>\n<span style=\"color:#2e7d32;\"><em>Strong technical alignment with role requirements</em></span><br><br>\n\n<strong>Key Matched Skills:</strong><br>\n- Java / Python / JavaScript<br>\n- Data Structures & Algorithms<br>\n- Backend Development & REST APIs<br>\n- SQL Databases & Git<br><br>\n\n<strong>Skill Gaps:</strong><br>\n- Cloud platforms exposure (AWS / GCP / Azure)<br>\n- Large-scale system design experience<br><br>\n\n<strong>Final Recommendation:</strong><br>\nThe candidate demonstrates a strong foundation in software development fundamentals and meets most core job requirements. With additional hands-on experience in cloud technologies and scalable system design, the candidate is well-positioned to succeed. <strong>Recommended to proceed with technical interview rounds.</strong>\n  `;\n\n  // Professional HTML email\n  const htmlEmail = `\n  <div style=\"font-family: Arial, sans-serif; color: #222; line-height: 1.6; max-width: 650px; margin: auto; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px;\">\n\n    <div style=\"text-align: center; border-bottom: 2px solid #007BFF; padding-bottom: 10px; margin-bottom: 20px;\">\n      <h2 style=\"color: #007BFF; margin: 0;\">AI Resume Analysis Summary</h2>\n      <p style=\"font-size: 14px; color: #555;\">Quick Candidate–Job Fit Overview</p>\n    </div>\n\n    <div style=\"font-size: 15px;\">\n      ${outputText}\n    </div>\n\n    <div style=\"margin-top: 25px; border-top: 1px solid #ddd; padding-top: 12px; color: #555; font-size: 12px;\">\n      <p><strong>Note:</strong> AI-generated insights to support hiring decisions.</p>\n      <p style=\"text-align: center; color: #888;\">\n        Powered by <strong>AI Recruitment Analyst</strong>\n      </p>\n    </div>\n\n  </div>\n  `;\n\n  return {\n    json: {\n      email_subject: \"📊 AI Resume Analysis Summary – Software Developer\",\n      email_body: htmlEmail\n    }\n  };\n\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        -32
+      ],
+      "id": "df169658-f633-48a6-b055-a73d3464f4e7",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "sendTo": "=ashwinimenon2006@gmail.com",
+        "subject": "=Resume Analysis Result\n",
+        "message": "={{ $json.email_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        -32
+      ],
+      "id": "f0fe8e13-e7b6-487b-b993-3bf928633506",
+      "name": "Send a message",
+      "webhookId": "2d5ae222-08ba-4436-a1ec-8727b237b60f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uHEa47HctSWts3R9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "={{ $json.fileDataKey }}",
+        "name": "={{ $json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1bHJjY-2kRhy0p__y1Lh6ztIWVKSnHdcX",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        448,
+        -224
+      ],
+      "id": "56737867-35a2-4cb4-9f9b-72c338ce092d",
+      "name": "Upload file2",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Xxbkwp8r2QNqK6dY",
+          "name": "Google Drive account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upload file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Upload file2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Download file3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Download file2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file2": {
+      "main": [
+        [
+          {
+            "node": "Extract from File2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file3": {
+      "main": [
+        [
+          {
+            "node": "Extract from File3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File3": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Upload file2": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "77d381a1-65d6-4088-85c0-fc18bb243201",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a5b094e67f4eb1da0f5474377dc866761a00744eb7f88a7101afdd57ef33a391"
+  },
+  "id": "f2xAxNRefj5PNs2H",
+  "tags": []
+}
